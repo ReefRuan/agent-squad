@@ -4,6 +4,7 @@ from collections import defaultdict
 from agent_squad.storage import ChatStorage
 from agent_squad.types import ConversationMessage, TimestampedMessage
 from agent_squad.utils import Logger
+from agent_squad.utils.message_content import iter_text_content
 
 class InMemoryChatStorage(ChatStorage):
     def __init__(self):
@@ -93,6 +94,15 @@ class InMemoryChatStorage(ChatStorage):
                     new_content = message.content if message.content else []
 
                     if len(new_content) > 0 and message.role == "assistant":
+                        first = new_content[0]
+                        if not (
+                            isinstance(first, dict)
+                            and first.get("type", "text") == "text"
+                            and isinstance(first.get("text"), str)
+                        ):
+                            # The classifier reads a text dictionary even when an SDK returned typed blocks.
+                            texts = iter_text_content(new_content)
+                            new_content = [{"text": text} for text in texts if text] or [{"text": ""}]
                         first, *rest = new_content
                         new_content = [{**first, 'text': f"[{agent_id}] {first['text']}"}, *rest]
                     all_messages.append(TimestampedMessage(
